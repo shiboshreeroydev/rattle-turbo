@@ -1,5 +1,31 @@
 # Changelog
 
+## Rattle Turbo — Advanced Edition v3.0.0 (2026-12-19)
+
+Insight + developer-experience layer grounded in upstream docs
+(GUIDE "What is missing", THREAT_MODEL, AnTT tooling/parallelism/
+slow-checks, rattle skill). Verified core still 100% untouched;
+production verdict unchanged.
+
+### Added
+- `contracts` subcommand: .rt proof-contract coverage scan (heuristic).
+  Real upstream @3237c1496: 7,634 files, 80,083 functions, 34,916 with
+  contracts (43.6%), requires 26,994 / ensures 44,633 / #[total] 1,399 /
+  unsafe 3,629; examples 81.8%, compiler 46.1%, library 48.7%, tests 9.9%.
+- `catalog`: 5 upstream examples + 58 test programs with sizes.
+- `deps`: best-effort Bazel graph of upstream rattle/ — 2,045 BUILD
+  files, 2,817 targets, 485 labels, 7,342 refs; //library/std 1,709x.
+  Optional Graphviz DOT export.
+- `report`: single-file HTML dashboard. `watch`: polling change
+  detector -> incremental plan (--once for CI).
+- `docs/WSL2-BUILD.md`, `README.bn.md` (Bangla), `SECURITY.md`,
+  `CONTRIBUTING.md`, issue/PR templates, `.vscode/` settings/tasks/
+  snippets, `.editorconfig`, `.pre-commit-config.yaml`.
+- `production/healthcheck.py`: post-build verification, honest SKIPPED
+  verdict without a compiler binary.
+- Version bumped to 3.0.0; CI smoke-steps for new subcommands.
+- Tests 36/36 (28 turbo + 8 production).
+
 ## Rattle Turbo — Advanced Edition v2.0.0 Production Pack (2026-12-19)
 
 Production-level packaging around the self-hosting compiler, honest

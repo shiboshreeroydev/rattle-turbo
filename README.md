@@ -7,13 +7,54 @@
 **By Shiboshree Roy (Devil)** · Advanced Edition based on
 [anthropics/rattle](https://github.com/anthropics/rattle) (Apache-2.0) ·
 Original credit, `LICENSE` and `NOTICE` preserved · **Standalone repository,
-not a GitHub fork**
+not a GitHub fork** · [বাংলা README](README.bn.md)
 
 > [!WARNING]
 > Upstream Rattle is a **research preview, not security audited**, and not
 > maintained / not accepting contributions. Do not use it for deployment or
 > verification of untrusted or malicious code. That warning applies in full
 > to this Advanced Edition — see the original README below.
+
+## v3.0.0 — Contracts, Catalog, Deps, Dashboard 🧭
+
+Grounded in a plain read of upstream's own docs
+(`rattle/docs/GUIDE.md` "What is missing", `rattle/docs/THREAT_MODEL.md`,
+`antt/docs/tooling.md`, `antt/docs/parallelism.md`,
+`antt/docs/slow-checks.md`, `skills/rattle/SKILL.md`) — new insight
+tooling around the untouched verified core:
+
+- `contracts` — proof-contract coverage scan of `.rt` files. Measured
+  2026-12-19 on the real upstream tree at pinned commit `3237c1496`
+  (plain-text heuristic, not a proof check): **7,634 .rt files, 80,083
+  functions, 34,916 with contracts (43.6% coverage)**;
+  requires=26,994, ensures=44,633, `#[total]`=1,399, unsafe=3,629.
+  By area: `rattle/examples` 81.8% coverage, `rattle/compiler` 46.1%
+  (57,732 fn), `rattle/library` 48.7% (unsafe=2,765 — the library is
+  where unsafe concentrates), `rattle/tests` 9.9%. Largest file by
+  contracts: `rattle/library/std/src/os/linux.rt` (1,168).
+- `catalog` — upstream catalogue: **5 examples** (`chunks`, `exprc`,
+  `ray_tracer` 4.1 MB, `rounding`, `zlib`) + **58 test programs**
+  under `rattle/tests/programs/` (cat, hello, vec, mutex, dekker, ...),
+  with file counts/sizes.
+- `deps` — best-effort Bazel graph of upstream `rattle/` (regex parse,
+  not `bazel query`): **2,045 BUILD files, 2,817 targets, 485 distinct
+  dep labels, 7,342 references**; most depended upon
+  `//library/std` (1,709×), then `//compiler/base` (277×),
+  `//compiler/lemmas/goals:goal_lemmas` (262×). `--dot` exports Graphviz.
+- `report` — single-file HTML dashboard (doctor/audit/cache/bench/
+  contracts, inline CSS, no external assets); `watch` — polling change
+  detector that prints the incremental `plan` (`--once` for CI).
+- Developer experience: `.vscode/` settings/tasks/contract snippets
+  (syntax from `skills/rattle/SKILL.md`; upstream AnTT grammar lives at
+  `antt/editors/antt.tmLanguage.json`), `.editorconfig`,
+  `.pre-commit-config.yaml` (local hooks: tests + audit).
+- Governance: `SECURITY.md`, `CONTRIBUTING.md`, issue/PR templates,
+  Bangla [`README.bn.md`](README.bn.md), WSL2 compiler-build guide in
+  [`docs/WSL2-BUILD.md`](docs/WSL2-BUILD.md), and
+  `production/healthcheck.py` (post-build verification; SKIPPED honestly
+  when no `build/rattle` exists).
+- Tests: **36/36** (28 turbo + 8 production). Production verdict
+  unchanged: trusted/internal ✅, general production/untrusted ❌.
 
 ## v2.0.0 Production Pack 🏭
 
@@ -97,6 +138,11 @@ python3 tools/turbo/rattle_turbo.py plan
 python3 tools/turbo/rattle_turbo.py fingerprint
 python3 tools/turbo/rattle_turbo.py check
 python3 tools/turbo/rattle_turbo.py audit
+python3 tools/turbo/rattle_turbo.py contracts --root rattle-full
+python3 tools/turbo/rattle_turbo.py catalog --root rattle-full
+python3 tools/turbo/rattle_turbo.py deps --root rattle-full/rattle --dot deps.dot
+python3 tools/turbo/rattle_turbo.py report
+python3 tools/turbo/rattle_turbo.py watch --once
 python3 -m unittest discover -s tools/turbo -v
 ```
 

@@ -1,0 +1,23 @@
+# Local hooks only - no downloads, runs the Turbo test suite + audit.
+# Install: pip install pre-commit && pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: turbo-tests
+        name: Rattle Turbo unit tests
+        entry: python3 -m unittest discover -s tools/turbo
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: production-tests
+        name: Rattle Turbo production tests
+        entry: python3 -m unittest discover -s production
+        language: system
+        pass_filenames: false
+        always_run: true
+      - id: turbo-audit
+        name: Rattle Turbo audit (secret-pattern scan)
+        entry: python3 tools/turbo/rattle_turbo.py audit
+        language: system
+        pass_filenames: false
+        always_run: true
