@@ -216,5 +216,126 @@ class TestBootstrap(unittest.TestCase):
             self.assertFalse(dest.exists())
 
 
+
+class TestV3Subcommands(unittest.TestCase):
+    def test_contracts_temp_tree(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "rattle" / "library").mkdir(parents=True)
+            (root / "rattle" / "library" / "a.rt").write_text(
+                "#[total]\npub fn f(x: u32) -> u32\n"
+                "    requires { x < 10 }\n    ensures { result == x }\n{ x }\n"
+                "pub fn g() { unsafe { } }\n")
+            (root / "b.rt").write_text("pub fn h() {}\n")
+            data = rt.contracts(root)
+            self.assertEqual(data["files"], 2)
+            self.assertEqual(data["functions"], 3)
+            self.assertEqual(data["functions_with_contracts"], 1)
+            self.assertEqual(data["requires"], 1)
+            self.assertEqual(data["ensures"], 1)
+            self.assertEqual(data["total"], 1)
+            self.assertEqual(data["unsafe"], 1)
+            self.assertAlmostEqual(data["contract_coverage"], 1 / 3, places=3)
+            self.assertIn("rattle/library", data["by_area"])
+            self.assertEqual(data["largest_by_contracts"][0]["contracts"], 2)
+            json.dumps(data)
+
+    def test_catalog_temp_and_missing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            ex = root / "rattle" / "examples" / "zlib"
+            ex.mkdir(parents=True)
+            (ex / "README.md").write_text("z")
+            (ex / "BUILD.bazel").write_text("x")
+            tp = root / "rattle" / "tests" / "programs" / "cat"
+            tp.mkdir(parents=True)
+            (tp / "main.rt").write_text("fn main() {}")
+            data = rt.catalog(root)
+            self.assertEqual(data["total_entries"], 2)
+            names = {e["name"] for g in data["groups"] for e in g["entries"]}
+            self.assertEqual(names, {"zlib", "cat"})
+            zlib = [e for g in data["groups"] for e in g["entries"]
+                    if e["name"] == "zlib"][0]
+            self.assertTrue(zlib["has_readme"] and zlib["has_build"])
+            self.assertEqual(rt.catalog(root / "nope")["total_entries"], 0)
+
+    def test_deps_temp_build_and_dot(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "library" / "std").mkdir(parents=True)
+            (root / "library" / "std" / "BUILD.bazel").write_text(
+                'rattle_library(\n    name = "std",\n'
+                '    deps = ["//library/core", "@rattle//library/alloc"],\n)\n')
+            (root / "BUILD.bazel").write_text(
+                'rattle_binary(\n    name = "app",\n'
+                '    deps = ["//library/std", "//library/core"],\n)\n')
+            data = rt.deps(root)
+            self.assertEqual(data["build_files"], 2)
+            self.assertEqual(data["targets"], 2)
+            self.assertEqual(data["total_dep_references"], 4)
+            self.assertEqual(data["most_depended_upon"][0],
+                             {"label": "//library/core", "references": 2})
+            dot = rt.deps_dot(data)
+            self.assertIn("digraph rattle_deps", dot)
+            self.assertIn("//library/core", dot)
+            json.dumps(data)
+
+    def test_report_html_sections(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "x.rt").write_text("pub fn f() {}\n")
+            html_text = rt.build_report(root)
+            for section in ("Doctor", "Audit", "Fingerprint cache",
+                            "Bench results", "Contracts",
+                            "not security audited"):
+                self.assertIn(section, html_text)
+            self.assertNotIn("http://", html_text)
+            self.assertNotIn("https://", html_text)
+            out = root / "r.html"
+            self.assertEqual(
+                rt.main(["report", "--root", str(root), "--out", str(out)]), 0)
+            self.assertIn("Rattle Turbo", out.read_text())
+
+    def test_watch_once_baseline_then_change(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "README.md").write_text("hi\n")
+            first = rt.watch_once(root)
+            self.assertTrue(first["baseline"])
+            self.assertEqual(first["changed_files"], [])
+            second = rt.watch_once(root)
+            self.assertFalse(second["baseline"])
+            self.assertEqual(second["changed_files"], [])
+            (root / "README.md").write_text("hi there, longer\n")
+            third = rt.watch_once(root)
+            self.assertEqual(third["changed_files"], ["README.md"])
+            self.assertFalse(third["plan"]["needs_compiler_build"])
+            self.assertEqual(rt.main(["watch", "--root", str(root), "--once"]), 0)
+
+    def test_cli_new_subcommands_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            for cmd in ("contracts", "catalog", "deps"):
+                self.assertEqual(rt.main([cmd, "--root", td, "--json"]), 0)
+
+    def test_healthcheck_skip_path(self):
+        import importlib.util
+        path = (Path(__file__).resolve().parents[2]
+                / "production" / "healthcheck.py")
+        if not path.is_file():
+            self.skipTest("healthcheck.py not present")
+        spec = importlib.util.spec_from_file_location("healthcheck", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            data = mod.healthcheck(Path(td))
+            self.assertEqual(data["verdict"], "SKIPPED")
+            self.assertFalse(data["compiler_present"])
+            statuses = {c["name"]: c["status"] for c in data["checks"]}
+            self.assertEqual(statuses["compiler-binary"], "SKIP")
+            self.assertEqual(statuses["compiler-smoke"], "SKIP")
+            json.dumps(data)
+            self.assertEqual(mod.main(["--tree", td]), 0)
+
+
 if __name__ == "__main__":
     unittest.main()

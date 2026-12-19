@@ -16,6 +16,11 @@ python3 tools/turbo/rattle_turbo.py check --cmd "lint=python3 -m py_compile x.py
 python3 tools/turbo/rattle_turbo.py bench --runs 5 --out bench.json -- <command>
 python3 tools/turbo/rattle_turbo.py bench-compare old.json bench.json
 python3 tools/turbo/rattle_turbo.py audit
+python3 tools/turbo/rattle_turbo.py contracts --root rattle-full
+python3 tools/turbo/rattle_turbo.py catalog --root rattle-full
+python3 tools/turbo/rattle_turbo.py deps --root rattle-full/rattle --dot deps.dot
+python3 tools/turbo/rattle_turbo.py report
+python3 tools/turbo/rattle_turbo.py watch --once
 python3 tools/turbo/rattle_turbo.py --help
 ```
 

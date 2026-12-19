@@ -24,6 +24,13 @@ advanced instead:
   bench-compare  Compare two bench reports; regression verdict in %.
   audit          Repo health: areas, largest files, TODO/FIXME/HACK counts,
                  possible-secret scan (file+line only, never the value).
+  contracts      Proof-contract coverage of .rt files (requires/ensures/
+                 #[total]/unsafe per area) - plain-text scan, no compiler.
+  catalog        List upstream examples/ + tests/programs/ with sizes.
+  deps           Best-effort Bazel BUILD target/deps graph (+ DOT export).
+  report         Single-file HTML dashboard (doctor/audit/cache/bench/
+                 contracts), inline CSS, no external assets.
+  watch          Poll for file changes, print the incremental plan.
   version        Print version.
 
 Works on Windows and Linux. The Rattle compiler itself targets x86-64 Linux
@@ -48,7 +55,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "3.0.0"
 CACHE_NAME = ".rattle-turbo-cache.json"
 SKIP_DIRS = {
     ".git", "__pycache__", ".mypy_cache", ".pytest_cache", "node_modules",
@@ -707,6 +714,403 @@ def cmd_audit(args) -> int:
     return 0
 
 
+
+# --------------------------------------------------------------------------
+# contracts (proof-contract coverage scan of .rt files, plain text)
+# --------------------------------------------------------------------------
+
+_FN_RE = re.compile(r"\bfn\s+[A-Za-z_][A-Za-z0-9_]*")
+_CONTRACT_RES = {
+    "requires": re.compile(r"\brequires\b"),
+    "ensures": re.compile(r"\bensures\b"),
+    "total": re.compile(r"#\[total\]"),
+    "unsafe": re.compile(r"\bunsafe\b"),
+}
+
+
+def _contract_area(rel: str) -> str:
+    parts = rel.split("/")
+    if parts[0] in ("rattle", "antt", "x86-model") and len(parts) > 2:
+        return "/".join(parts[:2])
+    return parts[0] if len(parts) > 1 else "(root)"
+
+
+def contracts(root: Path) -> dict:
+    """Scan .rt files for contract keywords. Heuristic plain-text scan:
+    a function counts as 'with contract' when requires/ensures appears in
+    the text between its `fn` keyword and the next `fn` (or EOF). This is
+    an estimate for coverage tracking, not a proof check."""
+    root = Path(root)
+    by_area: dict[str, dict] = {}
+    per_file: list[dict] = []
+    totals = {"files": 0, "functions": 0, "functions_with_contracts": 0,
+              "requires": 0, "ensures": 0, "total": 0, "unsafe": 0}
+    for rel, path in iter_files(root):
+        if not rel.endswith(".rt"):
+            continue
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        fn_starts = [m.start() for m in _FN_RE.finditer(text)]
+        with_contracts = 0
+        for i, start in enumerate(fn_starts):
+            end = fn_starts[i + 1] if i + 1 < len(fn_starts) else len(text)
+            seg = text[start:end]
+            if _CONTRACT_RES["requires"].search(seg) or _CONTRACT_RES["ensures"].search(seg):
+                with_contracts += 1
+        rec = {"file": rel, "functions": len(fn_starts),
+               "functions_with_contracts": with_contracts}
+        for key, rx in _CONTRACT_RES.items():
+            rec[key] = len(rx.findall(text))
+        rec["contracts"] = rec["requires"] + rec["ensures"]
+        per_file.append(rec)
+        area = _contract_area(rel)
+        slot = by_area.setdefault(area, {"files": 0, "functions": 0,
+                                         "functions_with_contracts": 0,
+                                         "requires": 0, "ensures": 0,
+                                         "total": 0, "unsafe": 0})
+        slot["files"] += 1
+        for key in ("functions", "functions_with_contracts", "requires",
+                    "ensures", "total", "unsafe"):
+            slot[key] += rec[key]
+            totals[key] += rec[key]
+        totals["files"] += 1
+    for slot in by_area.values():
+        slot["contract_coverage"] = round(
+            slot["functions_with_contracts"] / slot["functions"], 4) if slot["functions"] else None
+    per_file.sort(key=lambda r: (-r["contracts"], r["file"]))
+    return {
+        "root": str(root), **totals,
+        "contract_coverage": round(
+            totals["functions_with_contracts"] / totals["functions"], 4) if totals["functions"] else None,
+        "by_area": dict(sorted(by_area.items())),
+        "largest_by_contracts": per_file[:15],
+        "method": "plain-text heuristic scan of .rt files; not a proof check",
+    }
+
+
+def cmd_contracts(args) -> int:
+    root = find_root(Path(args.root) if args.root else None)
+    data = contracts(root)
+    cov = data["contract_coverage"]
+    lines = [f"Rattle Turbo contracts: {data['files']} .rt files, "
+             f"{data['functions']} functions, "
+             f"{data['functions_with_contracts']} with contracts "
+             f"({cov:.1%} coverage)" if cov is not None else
+             f"Rattle Turbo contracts: {data['files']} .rt files, no functions found",
+             f"requires={data['requires']} ensures={data['ensures']} "
+             f"#[total]={data['total']} unsafe={data['unsafe']}", "", "By area:"]
+    for area, s in data["by_area"].items():
+        c = s["contract_coverage"]
+        lines.append(f"  {area:<28} {s['files']:>6} files  {s['functions']:>7} fn  "
+                     f"coverage {c:.1%}" if c is not None else
+                     f"  {area:<28} {s['files']:>6} files  {s['functions']:>7} fn")
+    lines += ["", "Largest files by contract count:"]
+    lines += [f"  {r['contracts']:>5}  {r['file']}" for r in data["largest_by_contracts"][:10]]
+    lines.append(f"({data['method']})")
+    emit(data, args.json, "\n".join(lines))
+    return 0
+
+
+# --------------------------------------------------------------------------
+# catalog (upstream examples + test programs)
+# --------------------------------------------------------------------------
+
+def _dir_stats(path: Path) -> tuple[int, int]:
+    files = total = 0
+    for dirpath, dirnames, filenames in os.walk(path):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS
+                       and not d.startswith(SKIP_PREFIXES)]
+        for name in filenames:
+            files += 1
+            try:
+                total += (Path(dirpath) / name).stat().st_size
+            except OSError:
+                pass
+    return files, total
+
+
+def catalog(root: Path) -> dict:
+    root = Path(root)
+    groups = []
+    candidates = [
+        ("examples", root / "rattle" / "examples"),
+        ("examples", root / "examples"),
+        ("test-programs", root / "rattle" / "tests" / "programs"),
+        ("test-programs", root / "tests" / "programs"),
+    ]
+    seen: set[Path] = set()
+    for category, base in candidates:
+        if not base.is_dir() or base.resolve() in seen:
+            continue
+        seen.add(base.resolve())
+        entries = []
+        for child in sorted(base.iterdir(), key=lambda c: c.name):
+            if child.is_dir():
+                files, total = _dir_stats(child)
+                entries.append({
+                    "name": child.name, "category": category,
+                    "path": child.relative_to(root).as_posix(),
+                    "files": files, "bytes": total, "human": human_bytes(total),
+                    "has_readme": (child / "README.md").is_file(),
+                    "has_build": (child / "BUILD.bazel").is_file(),
+                })
+        groups.append({"category": category,
+                       "base": base.relative_to(root).as_posix(),
+                       "entries": entries})
+    return {"root": str(root), "groups": groups,
+            "total_entries": sum(len(g["entries"]) for g in groups)}
+
+
+def cmd_catalog(args) -> int:
+    root = find_root(Path(args.root) if args.root else None)
+    data = catalog(root)
+    lines = [f"Rattle Turbo catalog: {data['total_entries']} entries under {root}"]
+    if not data["groups"]:
+        lines.append("No examples/ or tests/programs/ directories found here "
+                     "(run inside the full upstream tree, e.g. --root rattle-full).")
+    for g in data["groups"]:
+        lines += ["", f"{g['category']} ({g['base']}/): {len(g['entries'])} entries"]
+        for e in g["entries"]:
+            lines.append(f"  {e['name']:<28} {e['files']:>5} files  {e['human']:>10}"
+                         + ("  README" if e["has_readme"] else "")
+                         + ("  BUILD" if e["has_build"] else ""))
+    emit(data, args.json, "\n".join(lines))
+    return 0
+
+
+# --------------------------------------------------------------------------
+# deps (best-effort Bazel BUILD graph)
+# --------------------------------------------------------------------------
+
+_TARGET_RE = re.compile(r'(?m)^\s*([A-Za-z_]\w*)\(\s*(?:#[^\n]*\n\s*)?name\s*=\s*"([^"]+)"')
+_LABEL_RE = re.compile(r'"((?:@[\w.\-]+)?//[^"\s]*|:[A-Za-z0-9_\-./]+)"')
+_DEPS_BLOCK_RE = re.compile(r"deps\s*=\s*\[(.*?)\]", re.S)
+
+
+def deps(root: Path) -> dict:
+    """Regex best-effort parse of BUILD.bazel/BUILD files. Not a Bazel
+    query: macros/generated targets are missed. Labelled as such."""
+    root = Path(root)
+    targets: list[dict] = []
+    label_counts: dict[str, int] = {}
+    build_files = 0
+    for rel, path in iter_files(root):
+        if path.name not in ("BUILD.bazel", "BUILD"):
+            continue
+        build_files += 1
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        package = rel.rsplit("/", 1)[0] if "/" in rel else ""
+        file_labels: list[str] = []
+        for block in _DEPS_BLOCK_RE.findall(text):
+            file_labels += _LABEL_RE.findall(block)
+        for label in file_labels:
+            label_counts[label] = label_counts.get(label, 0) + 1
+        for rule, name in _TARGET_RE.findall(text):
+            targets.append({"target": f"//{package}:{name}" if package else f"//:{name}",
+                            "rule": rule, "package": package, "file": rel,
+                            "deps_in_file": len(file_labels)})
+    most = sorted(label_counts.items(), key=lambda kv: (-kv[1], kv[0]))[:20]
+    return {"root": str(root), "build_files": build_files,
+            "targets": len(targets),
+            "target_list": targets[:200],
+            "distinct_dep_labels": len(label_counts),
+            "total_dep_references": sum(label_counts.values()),
+            "most_depended_upon": [{"label": k, "references": v} for k, v in most],
+            "method": "regex best-effort parse; not a bazel query"}
+
+
+def deps_dot(data: dict) -> str:
+    lines = ["digraph rattle_deps {", "  rankdir=LR;"]
+    for item in data["most_depended_upon"]:
+        label = item["label"].replace('"', "'")
+        lines.append(f'  "{label}" [label="{label} ({item["references"]})"];')
+    lines.append("}")
+    return "\n".join(lines) + "\n"
+
+
+def cmd_deps(args) -> int:
+    root = find_root(Path(args.root) if args.root else None)
+    data = deps(root)
+    if args.dot:
+        Path(args.dot).write_text(deps_dot(data), encoding="utf-8")
+        data["dot_file"] = args.dot
+    lines = [f"Rattle Turbo deps: {data['build_files']} BUILD files, "
+             f"{data['targets']} targets, {data['distinct_dep_labels']} distinct "
+             f"dep labels, {data['total_dep_references']} references",
+             "", "Most depended upon:"]
+    lines += [f"  {i['references']:>4}x  {i['label']}" for i in data["most_depended_upon"]]
+    if args.dot:
+        lines.append(f"DOT graph written: {args.dot}")
+    lines.append(f"({data['method']})")
+    emit(data, args.json, "\n".join(lines))
+    return 0
+
+
+# --------------------------------------------------------------------------
+# report (single-file HTML dashboard)
+# --------------------------------------------------------------------------
+
+def build_report(root: Path) -> str:
+    import html as _html
+    root = Path(root)
+    doc = doctor(root)
+    aud = audit(root)
+    con = contracts(root)
+    cache_path = root / CACHE_NAME
+    cache_info = "no fingerprint cache yet (run: fingerprint)"
+    if cache_path.is_file():
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8")).get("files", {})
+            cache_info = f"{len(cached)} files in fingerprint cache ({cache_path.name})"
+        except Exception:
+            cache_info = "fingerprint cache present but unreadable"
+    bench_info = "no bench results found (bench/results-*.json)"
+    bench_files = sorted((root / "bench").glob("results-*.json")) if (root / "bench").is_dir() else []
+    if bench_files:
+        try:
+            bench_info = _html.escape(json.dumps(
+                json.loads(bench_files[-1].read_text(encoding="utf-8")), indent=2)[:4000])
+            bench_info = f"<pre>{bench_info}</pre>"
+        except Exception:
+            bench_info = f"bench results present but unreadable: {bench_files[-1].name}"
+    esc = _html.escape
+    tool_rows = "".join(
+        f"<tr><td>{esc(n)}</td><td>{'ok' if t['present'] else 'MISSING'}</td>"
+        f"<td>{esc(t['version'] or '-')}</td></tr>"
+        for n, t in doc["tools"].items())
+    area_rows = "".join(
+        f"<tr><td>{esc(a)}</td><td>{s['files']}</td><td>{human_bytes(s['bytes'])}</td></tr>"
+        for a, s in aud["by_area"].items())
+    cov = con["contract_coverage"]
+    cov_text = f"{cov:.1%}" if cov is not None else "n/a"
+    return f"""<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rattle Turbo {VERSION} report</title>
+<style>body{{font-family:system-ui,sans-serif;margin:2rem;max-width:60rem}}
+table{{border-collapse:collapse}}td,th{{border:1px solid #999;padding:.3rem .6rem}}
+h1{{font-size:1.4rem}}h2{{font-size:1.1rem;margin-top:1.6rem}}
+.warn{{background:#fff3cd;padding:.6rem}}</style></head><body>
+<h1>Rattle Turbo {VERSION} — report</h1>
+<p>Root: <code>{esc(str(root))}</code></p>
+<p class="warn">Upstream Rattle is a research preview, not security audited.
+Verified core untouched; this dashboard reports workflow/tooling state only.</p>
+<h2>Doctor</h2>
+<p>{esc(doc['os'])} ({esc(doc['machine'])}), {doc['cpu_count']} CPUs,
+RAM {esc(doc['ram_human'] or '?')}, disk free {esc(doc['disk_free_human'])},
+Python {esc(doc['python'])}, compiler built:
+{'YES' if doc['rattle_compiler_built'] else 'no'}</p>
+<table><tr><th>Tool</th><th>Status</th><th>Version</th></tr>{tool_rows}</table>
+<h2>Audit</h2>
+<p>{aud['files']} files, {human_bytes(aud['bytes'])},
+TODO/FIXME/HACK/XXX: {esc(json.dumps(aud['todo_counts']))},
+possible secrets (file:line only): {len(aud['possible_secrets'])}</p>
+<table><tr><th>Area</th><th>Files</th><th>Size</th></tr>{area_rows}</table>
+<h2>Fingerprint cache</h2><p>{esc(cache_info)}</p>
+<h2>Bench results</h2>{bench_info}
+<h2>Contracts</h2>
+<p>{con['files']} .rt files, {con['functions']} functions,
+{con['functions_with_contracts']} with contracts ({cov_text} coverage),
+requires={con['requires']}, ensures={con['ensures']},
+#[total]={con['total']}, unsafe={con['unsafe']}.
+({esc(con['method'])})</p>
+</body></html>
+"""
+
+
+def cmd_report(args) -> int:
+    root = find_root(Path(args.root) if args.root else None)
+    html_text = build_report(root)
+    out = Path(args.out) if args.out else root / "rattle-turbo-report.html"
+    out.write_text(html_text, encoding="utf-8")
+    data = {"root": str(root), "report": str(out), "bytes": len(html_text.encode())}
+    emit(data, args.json, f"Report written: {out} ({human_bytes(data['bytes'])}, "
+                           "single file, no external assets)")
+    return 0
+
+
+# --------------------------------------------------------------------------
+# watch (polling change detector -> incremental plan)
+# --------------------------------------------------------------------------
+
+WATCH_NAME = ".rattle-turbo-watch.json"
+
+
+def watch_snapshot(root: Path) -> dict:
+    snap = {}
+    for rel, path in iter_files(root):
+        if rel in (WATCH_NAME, CACHE_NAME):
+            continue
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        snap[rel] = [st.st_size, st.st_mtime_ns]
+    return snap
+
+
+def watch_once(root: Path) -> dict:
+    root = Path(root)
+    state_path = root / WATCH_NAME
+    old: dict = {}
+    if state_path.is_file():
+        try:
+            old = json.loads(state_path.read_text(encoding="utf-8")).get("files", {})
+        except Exception:
+            old = {}
+    new = watch_snapshot(root)
+    baseline = not old
+    changed = [] if baseline else sorted(
+        [r for r in new if old.get(r) != new[r]] +
+        [r for r in old if r not in new])
+    try:
+        state_path.write_text(json.dumps(
+            {"tool": "rattle-turbo", "version": VERSION, "files": new},
+            sort_keys=True), encoding="utf-8")
+    except OSError:
+        pass
+    return {"root": str(root), "baseline": baseline, "files": len(new),
+            "changed_files": changed, "plan": build_plan(changed)}
+
+
+def cmd_watch(args) -> int:
+    root = find_root(Path(args.root) if args.root else None)
+    if args.once:
+        data = watch_once(root)
+        if data["baseline"]:
+            text = (f"Watch baseline recorded: {data['files']} files. "
+                    "Run again after edits to see the incremental plan.")
+        elif not data["changed_files"]:
+            text = f"Watch: no changes ({data['files']} files)."
+        else:
+            text = (f"Watch: {len(data['changed_files'])} changed file(s)\n"
+                    + "\n".join(f"  {f}" for f in data["changed_files"])
+                    + f"\nVerdict: {data['plan']['verdict']}")
+        emit(data, args.json, text)
+        return 0
+    print(f"Watching {root} every {args.interval}s (Ctrl+C to stop)...")
+    try:
+        while True:
+            data = watch_once(root)
+            if data["changed_files"]:
+                print(f"[{time.strftime('%H:%M:%S')}] "
+                      f"{len(data['changed_files'])} changed: "
+                      + ", ".join(data["changed_files"][:10]))
+                print(f"  Verdict: {data['plan']['verdict']}")
+                for step in data["plan"]["steps"]:
+                    for cmd in step["commands"]:
+                        print(f"  $ {cmd}")
+            time.sleep(max(0.2, args.interval))
+    except KeyboardInterrupt:
+        print("Watch stopped.")
+    return 0
+
+
+
 # --------------------------------------------------------------------------
 # CLI
 # --------------------------------------------------------------------------
@@ -767,6 +1171,28 @@ def build_parser() -> argparse.ArgumentParser:
 
     sp = sub.add_parser("audit", help="repo health: areas, largest files, TODOs, secret scan")
     common(sp); sp.set_defaults(func=cmd_audit)
+
+    sp = sub.add_parser("contracts", help="proof-contract coverage scan of .rt files")
+    common(sp); sp.set_defaults(func=cmd_contracts)
+
+    sp = sub.add_parser("catalog", help="list examples/ + tests/programs/ entries")
+    common(sp); sp.set_defaults(func=cmd_catalog)
+
+    sp = sub.add_parser("deps", help="best-effort Bazel BUILD deps graph")
+    common(sp)
+    sp.add_argument("--dot", help="also write a Graphviz DOT graph to this path")
+    sp.set_defaults(func=cmd_deps)
+
+    sp = sub.add_parser("report", help="single-file HTML dashboard")
+    common(sp)
+    sp.add_argument("--out", help="output HTML path (default <root>/rattle-turbo-report.html)")
+    sp.set_defaults(func=cmd_report)
+
+    sp = sub.add_parser("watch", help="poll for changes, print incremental plan")
+    common(sp)
+    sp.add_argument("--interval", type=float, default=2.0, help="poll seconds (default 2)")
+    sp.add_argument("--once", action="store_true", help="single compare vs saved snapshot (CI/tests)")
+    sp.set_defaults(func=cmd_watch)
 
     sp = sub.add_parser("version", help="print version")
     sp.set_defaults(func=lambda a: (print(f"rattle-turbo {VERSION}"), 0)[1])
