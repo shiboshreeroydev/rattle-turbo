@@ -4,7 +4,9 @@ By Shiboshree Roy. Advanced Edition based on
 [anthropics/rattle](https://github.com/anthropics/rattle) at pinned commit
 `3237c1496bb7566637d2bacf51c67d8c984d4e56` (Apache-2.0; original credit,
 `LICENSE` and `NOTICE` preserved). This is a standalone repository, not a
-GitHub fork.
+GitHub fork. For v2.0.0 production packaging, the self-hosting bootstrap
+driver, readiness scorecard and measured cross-language benchmarks, see
+[`PRODUCTION.md`](PRODUCTION.md).
 
 ## The honest design decision
 
