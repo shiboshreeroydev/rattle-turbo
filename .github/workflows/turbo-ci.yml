@@ -11,6 +11,9 @@ on:
       - "bootstrap.py"
       - "production/**"
       - "bench/**"
+      - ".vscode/**"
+      - "docs/**"
+      - "README.bn.md"
       - "upstream.lock.json"
       - ".github/workflows/turbo-ci.yml"
   pull_request:
@@ -19,6 +22,9 @@ on:
       - "bootstrap.py"
       - "production/**"
       - "bench/**"
+      - ".vscode/**"
+      - "docs/**"
+      - "README.bn.md"
       - "upstream.lock.json"
       - ".github/workflows/turbo-ci.yml"
   workflow_dispatch:
@@ -37,7 +43,7 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Compile check
-        run: python -m py_compile tools/turbo/rattle_turbo.py tools/turbo/test_rattle_turbo.py bootstrap.py production/bootstrap_compiler.py production/package_release.py production/test_production.py bench/compare_languages.py
+        run: python -m py_compile tools/turbo/rattle_turbo.py tools/turbo/test_rattle_turbo.py bootstrap.py production/bootstrap_compiler.py production/package_release.py production/test_production.py production/healthcheck.py bench/compare_languages.py
       - name: Unit tests
         run: |
           python -m unittest discover -s tools/turbo -v
@@ -56,3 +62,11 @@ jobs:
         run: |
           python tools/turbo/rattle_turbo.py fingerprint
           python tools/turbo/rattle_turbo.py audit
+      - name: v3 subcommand smoke (contracts/catalog/deps/report/watch)
+        run: |
+          python tools/turbo/rattle_turbo.py contracts --root .
+          python tools/turbo/rattle_turbo.py catalog --root .
+          python tools/turbo/rattle_turbo.py deps --root . --dot deps.dot
+          python tools/turbo/rattle_turbo.py report --root . --out report.html
+          python tools/turbo/rattle_turbo.py watch --root . --once
+          python production/healthcheck.py --tree .
