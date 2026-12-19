@@ -15,6 +15,30 @@ not a GitHub fork**
 > verification of untrusted or malicious code. That warning applies in full
 > to this Advanced Edition — see the original README below.
 
+## v2.0.0 Production Pack 🏭
+
+Production-level packaging around the self-hosting compiler — with an
+honest readiness verdict, not marketing. Full scorecard:
+[`docs/PRODUCTION.md`](docs/PRODUCTION.md).
+
+- `production/bootstrap_compiler.py` — one-command driver for upstream's
+  self-hosting bootstrap (Cargo → AnTT → first compiler → compiler
+  rebuilds itself 4×, last two O3 builds byte-identical): preflight with
+  fix commands, RAM-aware jobs, stage logs/resume, `--dry-run`.
+  Needs 12+ cores / 32 GiB / x86-64 Linux (WSL2 on Windows); 4–6 hours.
+- `production/turbo.bazelrc`, `Dockerfile` + `docker-compose.yml`
+  (UNTESTED definitions), `package_release.py` (tar.gz + SHA256SUMS +
+  SBOM-lite + install.sh).
+- `bench/compare_languages.py` — same workload, measured: on a 4-CPU VM
+  C/gcc -O3 **0.0494 s** 🏆, C/clang 0.0533 s, Python 0.5303 s;
+  Rust/Go/Rattle SKIPPED (no toolchain/compiler here). **"Faster than any
+  language" is not claimed for Rattle until this harness measures it** on
+  a bootstrap machine.
+- Production verdict: research/internal use on trusted code ✅;
+  untrusted code / general production deployment ❌ (not security
+  audited, known holes, final executable unverified, x86-64 Linux only,
+  incomplete stdlib — upstream's own limits).
+
 ## What is this?
 
 Anthropic's Rattle is a verified Rust-like language + the AnTT proof

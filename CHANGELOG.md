@@ -1,5 +1,42 @@
 # Changelog
 
+## Rattle Turbo — Advanced Edition v2.0.0 Production Pack (2026-12-19)
+
+Production-level packaging around the self-hosting compiler, honest
+readiness scorecard, and a measured cross-language benchmark. Verified
+core still 100% untouched upstream; no bootstrap was run on the authoring
+VM (4 cores / 7.8 GiB, no bazel/rustc — upstream needs 12 cores / 32 GiB).
+
+### Added
+- `production/bootstrap_compiler.py` — self-hosting bootstrap driver
+  wrapping upstream `./bootstrap.sh`: preflight (x86-64 Linux/AVX2, cores,
+  RAM, disk, gcc, bazel, rustup, cargo, bash≥4.4, x86-model, tree) with
+  PASS/WARN/FAIL + fix commands, RAM-aware jobs `min(cores, RAM_GiB/4)`,
+  stage plan/logs/resume state, `--check-only`/`--dry-run`/`--rebuild`/
+  `--force`. Refuses on FAIL preflight by default.
+- `production/turbo.bazelrc` — `user.bazelrc` template (disk/repository
+  cache, jobs, timeouts) with cache-trust security warning; no
+  proof-weakening flags.
+- `production/Dockerfile` + `docker-compose.yml` — UNTESTED multi-stage
+  toolchain build definition, 12 CPU / 32 GiB guidance.
+- `production/package_release.py` — dist tar.gz + `SHA256SUMS` +
+  SBOM-lite JSON (pinned commit, hashes, compiler_verified=false) +
+  `install.sh`; `--dry-run` dummy packaging for tests.
+- `bench/compare_languages.py` + `bench/workloads/` (Python/C/Rust/Go/
+  Rattle, identical fib(32)+sort-200k checksum) +
+  `bench/results-2026-12-19.json`.
+- `docs/PRODUCTION.md` — readiness scorecard, deployment checklist,
+  scaling/WSL2 guidance, measured speed table, attributed upstream claims.
+- `examples/turbo-hello/` — UNCOMPILED example mirroring upstream hello,
+  with exact bazel prove+run command.
+- `production/test_production.py`; `tools/turbo` version bumped to 2.0.0.
+
+### Measured (4-CPU Linux VM, median of 5, identical output verified)
+- C gcc -O3 0.0494 s run (compile 0.1713 s) — fastest measured;
+  C clang -O3 0.0533 s; Python 3.12.3 0.5303 s (~10.7× slower than gcc).
+- Rust/Go/Rattle SKIPPED with reasons (no toolchain / no built compiler).
+  "Faster than any language" is explicitly NOT claimed for Rattle yet.
+
 ## Rattle Turbo — Advanced Edition v1.0.0 (2026-12-19)
 
 Advanced Edition by Shiboshree Roy, based on anthropics/rattle at pinned
