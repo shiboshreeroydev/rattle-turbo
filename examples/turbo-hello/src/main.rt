@@ -1,0 +1,19 @@
+// Copyright 2026 Shiboshree Roy
+// SPDX-License-Identifier: Apache-2.0
+//
+// Rattle Turbo example, mirroring upstream tests/programs/hello style.
+// UNCOMPILED: no Rattle compiler existed on the authoring VM, so this has
+// not been proved or run. The Rust dialect uses std modules that have no
+// proofs, so it gets no verdict (upstream hello note) — a proved program
+// needs contracts in AnTT; see skills/rattle/SKILL.md upstream.
+
+#![dialect(Rust)]
+
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+fn main() -> io::Result<ExitCode> {
+    let text = "hello from rattle-turbo\n";
+    io::stdout().write_all(text.as_bytes())?;
+    Ok(ExitCode::SUCCESS)
+}
