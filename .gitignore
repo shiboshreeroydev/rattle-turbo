@@ -6,3 +6,7 @@ __pycache__/
 *.pyc
 bench-*.json
 rattle-full/
+.rattle-turbo-watch.json
+rattle-turbo-report.html
+deps.dot
+report.html
