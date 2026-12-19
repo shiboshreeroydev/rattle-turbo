@@ -9,12 +9,16 @@ on:
     paths:
       - "tools/turbo/**"
       - "bootstrap.py"
+      - "production/**"
+      - "bench/**"
       - "upstream.lock.json"
       - ".github/workflows/turbo-ci.yml"
   pull_request:
     paths:
       - "tools/turbo/**"
       - "bootstrap.py"
+      - "production/**"
+      - "bench/**"
       - "upstream.lock.json"
       - ".github/workflows/turbo-ci.yml"
   workflow_dispatch:
@@ -33,15 +37,21 @@ jobs:
           python-version: ${{ matrix.python-version }}
           cache: pip
       - name: Compile check
-        run: python -m py_compile tools/turbo/rattle_turbo.py tools/turbo/test_rattle_turbo.py bootstrap.py
+        run: python -m py_compile tools/turbo/rattle_turbo.py tools/turbo/test_rattle_turbo.py bootstrap.py production/bootstrap_compiler.py production/package_release.py production/test_production.py bench/compare_languages.py
       - name: Unit tests
-        run: python -m unittest discover -s tools/turbo -v
+        run: |
+          python -m unittest discover -s tools/turbo -v
+          python -m unittest discover -s production -v
       - name: Doctor
         run: python tools/turbo/rattle_turbo.py doctor
       - name: Plan (docs-only fast path)
         run: python tools/turbo/rattle_turbo.py plan --files README.md
       - name: Bootstrap dry-run (pinned upstream, clones nothing)
         run: python bootstrap.py --dry-run --profile rattle
+      - name: Production preflight dry-run (builds nothing)
+        run: python production/bootstrap_compiler.py --tree ./rattle-full --dry-run
+      - name: Cross-language bench (measured, identical output required)
+        run: python bench/compare_languages.py --runs 3
       - name: Fingerprint + audit
         run: |
           python tools/turbo/rattle_turbo.py fingerprint
