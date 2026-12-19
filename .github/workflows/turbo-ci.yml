@@ -1,0 +1,48 @@
+name: Rattle Turbo CI
+
+# Fast CI for the Turbo layer only. It deliberately does NOT bootstrap the
+# verified Rattle compiler (4-6 hours upstream) - it proves the Advanced
+# Edition tooling is correct on every push, in about a minute.
+
+on:
+  push:
+    paths:
+      - "tools/turbo/**"
+      - "bootstrap.py"
+      - "upstream.lock.json"
+      - ".github/workflows/turbo-ci.yml"
+  pull_request:
+    paths:
+      - "tools/turbo/**"
+      - "bootstrap.py"
+      - "upstream.lock.json"
+      - ".github/workflows/turbo-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  turbo:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Compile check
+        run: python -m py_compile tools/turbo/rattle_turbo.py tools/turbo/test_rattle_turbo.py bootstrap.py
+      - name: Unit tests
+        run: python -m unittest discover -s tools/turbo -v
+      - name: Doctor
+        run: python tools/turbo/rattle_turbo.py doctor
+      - name: Plan (docs-only fast path)
+        run: python tools/turbo/rattle_turbo.py plan --files README.md
+      - name: Bootstrap dry-run (pinned upstream, clones nothing)
+        run: python bootstrap.py --dry-run --profile rattle
+      - name: Fingerprint + audit
+        run: |
+          python tools/turbo/rattle_turbo.py fingerprint
+          python tools/turbo/rattle_turbo.py audit
