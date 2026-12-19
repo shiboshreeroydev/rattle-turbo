@@ -1,0 +1,161 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Turbo: doctor",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "doctor"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: plan",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "plan"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: check",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "check"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: contracts",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "contracts"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: catalog",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "catalog"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: report",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "tools/turbo/rattle_turbo.py",
+        "report"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Turbo: tests",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "tools/turbo",
+        "-v"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Production: bootstrap check-only",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "production/bootstrap_compiler.py",
+        "--check-only"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
+      "label": "Production: healthcheck",
+      "type": "shell",
+      "command": "python3",
+      "args": [
+        "production/healthcheck.py"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+{
+  "Rattle total fn with ensures": {
+    "prefix": "rtotal",
+    "scope": "rust",
+    "body": [
+      "#[total]",
+      "pub fn ${1:name}(${2:args}) -> ${3:Type}",
+      "    ensures { ${4:result \\u2261 specs.property} }",
+      "{",
+      "    $0",
+      "}"
+    ],
+    "description": "#[total] fn with ensures contract (skills/rattle syntax)"
+  },
+  "Rattle fn requires+ensures": {
+    "prefix": "rcontract",
+    "scope": "rust",
+    "body": [
+      "pub fn ${1:name}(${2:args}) -> ${3:Type}",
+      "    requires { ${4:precondition} }",
+      "    ensures { ${5:result \\u2261 specs.property} }",
+      "{",
+      "    $0",
+      "}"
+    ],
+    "description": "fn with requires + ensures contracts"
+  },
+  "Rattle named ensures": {
+    "prefix": "rensures",
+    "scope": "rust",
+    "body": [
+      "    ensures ${1:name} { ${2:statement} }"
+    ],
+    "description": "Named ensures clause, e.g. ensures hit { ... }"
+  },
+  "Rattle targets header": {
+    "prefix": "rtargets",
+    "scope": "rust",
+    "body": [
+      "#![targets(\"x86_64-linux\")]",
+      ""
+    ],
+    "description": "Crate target header (also proves for 32-bit usize without it)"
+  }
+}

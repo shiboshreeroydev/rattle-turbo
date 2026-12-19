@@ -1,0 +1,24 @@
+{
+  "editor.tabSize": 4,
+  "editor.insertSpaces": true,
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.associations": {
+    "*.rt": "rust",
+    "*.antt": "antt"
+  },
+  "editor.tokenColorCustomizations": {},
+  "python.testing.unittestEnabled": true,
+  "python.testing.unittestArgs": [
+    "discover",
+    "-s",
+    "tools/turbo",
+    "-v"
+  ],
+  "[python]": {
+    "editor.tabSize": 4
+  },
+  "[markdown]": {
+    "editor.wordWrap": "on"
+  }
+}
