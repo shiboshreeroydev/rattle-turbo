@@ -1,0 +1,55 @@
+{
+  "machine": {
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "cpu_count": 4,
+    "python": "3.12.3"
+  },
+  "runs_per_language": 5,
+  "workload": "fib(32) recursive + sort 200k LCG + checksum",
+  "outputs_identical": true,
+  "expected_output": "fib=2178309 checksum=512352152",
+  "results": [
+    {
+      "language": "Python",
+      "status": "OK",
+      "version": "Python 3.12.3",
+      "compile_s": 0.0,
+      "run_median_s": 0.5303,
+      "output": "fib=2178309 checksum=512352152",
+      "note": "interpreted; compile time 0 by definition"
+    },
+    {
+      "language": "C (gcc -O3)",
+      "status": "OK",
+      "version": "gcc (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+      "compile_s": 0.1713,
+      "run_median_s": 0.0494,
+      "output": "fib=2178309 checksum=512352152",
+      "note": ""
+    },
+    {
+      "language": "C (clang -O3)",
+      "status": "OK",
+      "version": "Ubuntu clang version 23.1.8 (++20261201074025+07d1eed783f3-1~exp1~20261201194036.104)",
+      "compile_s": 0.1339,
+      "run_median_s": 0.0533,
+      "output": "fib=2178309 checksum=512352152",
+      "note": ""
+    },
+    {
+      "language": "Rust (rustc -O)",
+      "status": "SKIPPED",
+      "reason": "rustc not found (install via rustup)"
+    },
+    {
+      "language": "Go (go build)",
+      "status": "SKIPPED",
+      "reason": "go not found"
+    },
+    {
+      "language": "Rattle (--unproved)",
+      "status": "SKIPPED",
+      "reason": "no built rattle/build/rattle binary found; bootstrap takes 4-6h on 12 cores/32GiB (upstream)"
+    }
+  ]
+}
