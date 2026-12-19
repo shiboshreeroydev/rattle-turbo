@@ -240,6 +240,18 @@ def main(argv=None) -> int:
         except Exception:
             pass
     env = dict(os.environ, TURBO_JOBS=str(jobs))
+    # Upstream pre-step, executed (not just printed): AnTT builds for musl,
+    # and Stage 0 fails in seconds with E0463 if the target std is missing
+    # (observed on Kaggle 2026-12-19).
+    if shutil.which("rustup"):
+        print("Pre-step: rustup target add x86_64-unknown-linux-musl")
+        pre = subprocess.run(
+            ["rustup", "target", "add", "x86_64-unknown-linux-musl"],
+            cwd=tree / "antt" if (tree / "antt").is_dir() else None, env=env)
+        if pre.returncode != 0:
+            print("FAILED: rustup musl target install failed; fix network/rustup "
+                  "and re-run (see output above).", file=sys.stderr)
+            return 1
     t0 = time.time()
     log_path = log_dir / "bootstrap.log"
     print(f"Running upstream bootstrap; log: {log_path} (a healthy run can be silent for an hour)")
