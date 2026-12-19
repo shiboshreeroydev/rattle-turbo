@@ -126,6 +126,31 @@ Reproduce on your tree with
 5. **Parallel checks + benchmark regression gates** instead of serial
    shell loops and eyeballing timings.
 
+## v3.0.0 insight tooling
+
+Grounded in upstream docs read plain (never executed):
+`rattle/docs/GUIDE.md` ("What is missing": no `static mut`/`union`/
+`asm!`/proc-macros/package manager, incomplete stdlib, most library
+modules proven safe but without functional contracts, unverified FFI,
+incomplete proof generation, no debug line tables),
+`rattle/docs/THREAT_MODEL.md` (trusted base: AnTT kernel/elaborator,
+front end, MIR/logic definitions, x86+Linux model, driver, the
+unverified `rattle` executable, Bazel+caches; verified programs can
+still abort on resources), `antt/docs/tooling.md`,
+`antt/docs/parallelism.md` (per-definition tasks, content-addressed
+verifying traces; `antt check -j N` default up to 8), and
+`antt/docs/slow-checks.md` (50M-step task limit, 8 GiB/task memory,
+tactic limits — measure again before engineering).
+
+- `contracts`: heuristic coverage scan; upstream numbers in README.
+  Use it to find where functional contracts are missing (GUIDE's own
+  gap) — e.g. `rattle/tests` 9.9% vs `rattle/examples` 81.8%.
+- `catalog` / `deps`: navigate 5 examples + 58 test programs and the
+  2,817-target Bazel graph without running Bazel.
+- `report` / `watch`: dashboard + change->plan loop for daily work.
+- `.vscode/` + pre-commit + governance files; Bangla README;
+  `docs/WSL2-BUILD.md`; `production/healthcheck.py`.
+
 ## Honest limits
 
 - The verified compiler, AnTT and x86 model are unchanged upstream code;
