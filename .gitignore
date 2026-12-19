@@ -1,0 +1,8 @@
+# Rattle Turbo — Advanced Edition
+# (Upstream anthropics/rattle has no root .gitignore; subfolders keep theirs.
+#  This file only ignores Turbo/local artefacts, never upstream source.)
+.rattle-turbo-cache.json
+__pycache__/
+*.pyc
+bench-*.json
+rattle-full/
