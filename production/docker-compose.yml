@@ -1,0 +1,24 @@
+# Rattle Turbo — compose wrapper for the toolchain build (UNTESTED, see Dockerfile).
+# Upstream build guidance: 12+ cores, 32 GiB RAM for bootstrap; 100 GB disk
+# for the full test suite. The limits below are guidance, not guarantees:
+# a host with less RAM will swap/OOM during proof checking.
+services:
+  rattle-turbo-build:
+    build:
+      context: ..
+      dockerfile: production/Dockerfile
+    image: rattle-turbo:2.0.0
+    platform: linux/amd64
+    deploy:
+      resources:
+        limits:
+          cpus: "12"
+          memory: 32G
+    volumes:
+      # Trusted, private cache volume only. Upstream: do not share Bazel/
+      # AnTT caches with people or jobs you do not trust (forged caches).
+      - bazel-cache:/root/.cache/rattle-turbo
+      - dist:/dist
+volumes:
+  bazel-cache:
+  dist:

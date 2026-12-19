@@ -1,0 +1,37 @@
+# Rattle Turbo — user.bazelrc template (Production Pack v2.0.0)
+#
+# Upstream rattle/.bazelrc already sets: nightly Rust channel, strict action
+# env, sandboxed actions without network, --keep_going, test timeouts, and
+# `try-import %workspace%/user.bazelrc`. Copy this file to rattle/user.bazelrc
+# (inside the bootstrapped upstream tree) and adjust paths/jobs.
+#
+# SECURITY (upstream README): "A check does not defend against hostile build
+# files or forged caches. Do not share AnTT's or Bazel's cache with people or
+# jobs that you do not trust." Keep disk_cache on a trusted, private volume.
+# Nothing here disables proofs. The unproved snippet at the bottom is for
+# local iteration only and must never produce production artifacts.
+
+# Parallelism: match production/bootstrap_compiler.py's recommendation
+# (min(cores, RAM_GiB/4); e.g. 12 cores + 32 GiB -> 8). Uncomment + set:
+# build --jobs=8
+
+# Persistent caches: the big repeat-build win. First build still checks the
+# logic+stdlib (~5 min on 12 cores upstream); later builds reuse actions.
+build --disk_cache=~/.cache/rattle-turbo/bazel-disk
+build --repository_cache=~/.cache/rattle-turbo/bazel-repo
+
+# Keep going after failures (also upstream default) so one broken target
+# does not hide the state of everything else:
+build --keep_going
+
+# Show failing test output without re-running:
+test --test_output=errors
+# Upstream test timeouts are generous for proof-heavy tests; keep them:
+test --test_timeout=600,1800,10800,10800
+
+# --- FAST ITERATE ONLY (never production) ---------------------------------
+# `rattle build --unproved` skips all proofs: fastest iteration, NO
+# guarantees, even safe code can corrupt memory (upstream warning).
+# There is deliberately no bazelrc flag here that weakens proof checking;
+# use the explicit --unproved CLI form from upstream rattle/README.md
+# "Building without proofs" so the choice is visible in every command.
