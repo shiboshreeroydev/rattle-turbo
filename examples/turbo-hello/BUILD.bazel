@@ -1,0 +1,13 @@
+# Copyright 2026 Shiboshree Roy
+# SPDX-License-Identifier: Apache-2.0
+# Mirrors upstream tests/programs/hello/BUILD.bazel. Only meaningful when
+# this folder is copied into the upstream tree at tests/programs/turbo-hello
+# (program_test is defined by upstream //tests:defs.bzl).
+
+load("//tests:defs.bzl", "program_test")
+
+program_test(
+    name = "turbo-hello",
+    output = "output",
+    deps = ["//library/std"],
+)
