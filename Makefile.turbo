@@ -1,0 +1,22 @@
+# Rattle Turbo — Advanced Edition (use: make -f Makefile.turbo <target>)
+# Upstream has no root Makefile; this file never overwrites anything.
+PYTHON ?= python3
+TURBO := $(PYTHON) tools/turbo/rattle_turbo.py
+
+.PHONY: doctor plan fingerprint check bench test audit bootstrap-dry
+doctor:
+	$(TURBO) doctor
+plan:
+	$(TURBO) plan
+fingerprint:
+	$(TURBO) fingerprint
+check:
+	$(TURBO) check
+audit:
+	$(TURBO) audit
+test:
+	$(PYTHON) -m unittest discover -s tools/turbo -v
+bench:
+	$(TURBO) bench --runs 5 -- $(PYTHON) tools/turbo/rattle_turbo.py doctor --json
+bootstrap-dry:
+	$(PYTHON) bootstrap.py --dry-run
